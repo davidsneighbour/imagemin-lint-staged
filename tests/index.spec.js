@@ -3,6 +3,8 @@ import path from 'node:path';
 import { cp, mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { minifyFile } from '../lib/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,28 +12,17 @@ const __dirname = path.dirname(__filename);
 const FIXTURE_DIR = path.resolve(__dirname, '__fixtures__');
 const FILENAMES = ['test.gif', 'test.jpg', 'test.png', 'test.svg'];
 
-jest.unstable_mockModule('sharp', () => ({
-  default: (buffer) => ({
-    jpeg: (_options) => ({
-      toBuffer: () => Promise.resolve(Buffer.concat([buffer, Buffer.from('\n/* sharp:jpeg */')])),
-    }),
-    png: (_options) => ({
-      toBuffer: () => Promise.resolve(Buffer.concat([buffer, Buffer.from('\n/* sharp:png */')])),
-    }),
-    gif: (_options) => ({
-      toBuffer: () => Promise.resolve(Buffer.concat([buffer, Buffer.from('\n/* sharp:gif */')])),
-    }),
-  }),
-}));
-
-const { minifyFile } = await import('../lib/index.js');
-
-const writeTempSvg = async (contents) => {
+const writeTempFile = async (filename, contents) => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), 'imagemin-lint-staged-test-'));
-  const filepath = path.join(tempDir, 'image.svg');
+  const filepath = path.join(tempDir, filename);
   await writeFile(filepath, contents);
   return filepath;
 };
+
+const writeTempSvg = (contents) => writeTempFile('image.svg', contents);
+
+const solidImage = (background, width = 40, height = 20) =>
+  sharp({ create: { width, height, channels: 3, background } });
 
 describe('index module', () => {
   describe('minifyFile function', () => {
@@ -62,24 +53,57 @@ describe('index module', () => {
       );
 
       expect(after).not.toEqual(before);
-      // The sharp mock appends a marker, but SVGO is real and must make the file smaller.
-      expect(
-        after.every((entry, index) =>
-          entry.filename === 'test.svg'
-            ? entry.size < before[index].size
-            : entry.size > before[index].size
-        )
-      ).toBe(true);
+      expect(after.every((entry, index) => entry.size < before[index].size)).toBe(true);
 
       const byName = Object.fromEntries(after.map((e) => [e.filename, e]));
 
-      expect(byName['test.gif'].contents).toContain('/* sharp:gif */');
-      expect(byName['test.jpg'].contents).toContain('/* sharp:jpeg */');
-      expect(byName['test.png'].contents).toContain('/* sharp:png */');
       expect(byName['test.svg'].contents).toContain('viewBox="0 0 360 334.99"');
       expect(byName['test.svg'].contents).not.toContain('<!--');
 
       await readdir(tempDir);
+    });
+
+    it('keeps all frames, delays, and the loop count of animated GIF files', async () => {
+      const frames = await Promise.all(
+        ['red', 'lime', 'blue'].map((colour) => solidImage(colour).png().toBuffer())
+      );
+      const filepath = await writeTempFile(
+        'animated.gif',
+        await sharp(frames, { join: { animated: true } })
+          .gif({ delay: [100, 200, 300], loop: 2 })
+          .toBuffer()
+      );
+
+      await minifyFile(filepath);
+
+      const contents = await readFile(filepath);
+      const metadata = await sharp(contents, { animated: true }).metadata();
+      expect(metadata).toMatchObject({ pages: 3, pageHeight: 20, delay: [100, 200, 300], loop: 2 });
+
+      const lastFrame = await sharp(contents, { page: 2 }).removeAlpha().raw().toBuffer();
+      expect([...lastFrame.subarray(0, 3)]).toEqual([0, 0, 255]);
+    });
+
+    it.each(['jpeg', 'png'])('applies the EXIF orientation to %s files', async (format) => {
+      // Red on the left and blue on the right. Orientation 6 means: rotate 90 degrees clockwise.
+      const source = await solidImage('red')
+        .composite([{ input: await solidImage('blue', 20, 20).png().toBuffer(), left: 20, top: 0 }])
+        .withMetadata({ orientation: 6 })
+        .toFormat(format)
+        .toBuffer();
+      const filepath = await writeTempFile(`rotated.${format}`, source);
+
+      await minifyFile(filepath);
+
+      const { data, info } = await sharp(await readFile(filepath))
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const [topRed, , topBlue] = data;
+      const [bottomRed, , bottomBlue] = data.subarray(-3);
+      expect([info.width, info.height]).toEqual([20, 40]);
+      expect(topRed).toBeGreaterThan(topBlue);
+      expect(bottomBlue).toBeGreaterThan(bottomRed);
     });
 
     it('keeps the viewBox, IDs, and descriptions without SVGO warnings', async () => {

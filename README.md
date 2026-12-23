@@ -218,10 +218,10 @@ Important behaviour:
 
 For all available options, refer to the documentation linked in the table.
 
-### Known limitations
+### Animation and metadata
 
-* Animated GIF files lose all frames except the first. Do not use this package on animated GIF files.
-* Metadata in JPEG, PNG, and GIF files is removed, for example EXIF data and colour profiles. A photo that uses the EXIF orientation tag can appear rotated after optimisation.
+* Animated GIF files keep all frames, frame delays, and the loop count.
+* Metadata in JPEG, PNG, and GIF files is removed, for example EXIF data and colour profiles. The EXIF orientation of a photo is applied to the pixels first, so the photo is still shown the correct way up.
 
 ## Contributing
 
