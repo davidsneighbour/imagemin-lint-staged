@@ -12,6 +12,19 @@ This started as a fork of [tomchentw/imagemin-lint-staged](https://github.com/to
 npm i --save-dev @davidsneighbour/imagemin-lint-staged
 ```
 
+### Security overrides
+
+`svgo` 4.1.0 depends on versions of `css-select`, `css-what`, and `domutils` that have known vulnerabilities, so `npm audit` reports them in your project. npm ignores the overrides of a dependency, so this package cannot fix this for you. Until a new `svgo` release fixes this, add these overrides to your own `package.json`:
+
+```json
+"overrides": {
+  "css-select": "7.0.0",
+  "css-what": "8.1.0"
+}
+```
+
+Then run `npm install`. These versions need Node.js 20.19 or later.
+
 ## Usage
 
 Use in conjunction with [lint-staged][lint-staged]. In your `package.json`
@@ -24,7 +37,7 @@ Use in conjunction with [lint-staged][lint-staged]. In your `package.json`
 
 ## Configuration
 
-The package uses [cosmiconfig][cosmiconfig] with the module name `imagemin-lint-staged`. This means you can configure the imagemin plugins from a project-level configuration file instead of changing the package source.
+The package uses [cosmiconfig][cosmiconfig] with the module name `imagemin-lint-staged`. This means you can configure the image optimisation from a project-level configuration file instead of changing the package source.
 
 Configuration is searched from the current working directory. For normal `lint-staged` usage this is usually the repository root, because `lint-staged` is run from there.
 
@@ -41,24 +54,19 @@ The package uses cosmiconfig's asynchronous API, so ESM configuration files are 
 
 ### Default configuration
 
-The built-in defaults are configured for lossless optimisation. They favour smaller files while avoiding settings that intentionally reduce image quality, resize images, remove required SVG scaling behaviour, or remove basic SVG accessibility metadata.
+The built-in defaults favour smaller files. They do not resize images, and they keep the SVG `viewBox`, IDs, and `<desc>` elements. PNG optimisation keeps the pixels of standard 8-bit sRGB files unchanged. JPEG optimisation is lossy, because each JPEG file is encoded again with quality 85. GIF files are also encoded again, which can change colours slightly.
 
 ```js
 export default {
-  gifsicle: {
-    interlaced: false,
-    optimizationLevel: 3,
-  },
-  jpegtran: {
+  jpeg: {
     progressive: true,
+    quality: 85,
   },
-  optipng: {
-    optimizationLevel: 7,
-    bitDepthReduction: true,
-    colorTypeReduction: true,
-    paletteReduction: true,
-    interlaced: null,
-    errorRecovery: false,
+  png: {
+    compressionLevel: 9,
+  },
+  gif: {
+    effort: 10,
   },
   svgo: {
     plugins: [
@@ -81,20 +89,15 @@ export default {
 ```json
 {
   "imagemin-lint-staged": {
-    "gifsicle": {
-      "interlaced": false,
-      "optimizationLevel": 3
+    "jpeg": {
+      "progressive": true,
+      "quality": 85
     },
-    "jpegtran": {
-      "progressive": true
+    "png": {
+      "compressionLevel": 9
     },
-    "optipng": {
-      "optimizationLevel": 7,
-      "bitDepthReduction": true,
-      "colorTypeReduction": true,
-      "paletteReduction": true,
-      "interlaced": null,
-      "errorRecovery": false
+    "gif": {
+      "effort": 10
     },
     "svgo": {
       "plugins": [
@@ -117,13 +120,8 @@ export default {
 
 ```json
 {
-  "optipng": {
-    "optimizationLevel": 7,
-    "bitDepthReduction": true,
-    "colorTypeReduction": true,
-    "paletteReduction": true,
-    "interlaced": null,
-    "errorRecovery": false
+  "png": {
+    "compressionLevel": 9
   },
   "svgo": {
     "plugins": [
@@ -145,20 +143,15 @@ export default {
 
 ```js
 export default {
-  gifsicle: {
-    interlaced: false,
-    optimizationLevel: 3,
-  },
-  jpegtran: {
+  jpeg: {
     progressive: true,
+    quality: 85,
   },
-  optipng: {
-    optimizationLevel: 7,
-    bitDepthReduction: true,
-    colorTypeReduction: true,
-    paletteReduction: true,
-    interlaced: null,
-    errorRecovery: false,
+  png: {
+    compressionLevel: 9,
+  },
+  gif: {
+    effort: 10,
   },
   svgo: {
     plugins: [
@@ -182,34 +175,34 @@ When your project has `"type": "module"` in `package.json`, `.js` config files c
 
 ```js
 export default {
-  optipng: {
-    optimizationLevel: 7,
+  jpeg: {
+    progressive: true,
+    quality: 90,
   },
 };
 ```
 
 ## Options
 
-All options are optional. Each top-level key configures one imagemin plugin.
+All options are optional. Each top-level key configures one image format.
 
-| Option | Plugin | Default |
-| --- | --- | --- |
-| `gifsicle` | [`imagemin-gifsicle`][imagemin-gifsicle] | `{ "interlaced": false, "optimizationLevel": 3 }` |
-| `jpegtran` | [`imagemin-jpegtran`][imagemin-jpegtran] | `{ "progressive": true }` |
-| `optipng` | [`imagemin-optipng`][imagemin-optipng] | `{ "optimizationLevel": 7, "bitDepthReduction": true, "colorTypeReduction": true, "paletteReduction": true, "interlaced": null, "errorRecovery": false }` |
-| `svgo` | [`svgo`][svgo] | `preset-default` with `cleanupIds: false` and `removeDesc: false` |
+| Option | Files | Library | Default |
+| --- | --- | --- | --- |
+| `jpeg` | `.jpg`, `.jpeg` | [`sharp`][sharp-jpeg] | `{ "progressive": true, "quality": 85 }` |
+| `png` | `.png` | [`sharp`][sharp-png] | `{ "compressionLevel": 9 }` |
+| `gif` | `.gif` | [`sharp`][sharp-gif] | `{ "effort": 10 }` |
+| `svgo` | `.svg` | [`svgo`][svgo] | `preset-default` with `cleanupIds: false` and `removeDesc: false` |
 
-The option object for each key is passed directly to the matching imagemin plugin. The `svgo` object is passed directly to SVGO, with `multipass: true` unless you set `multipass` yourself.
+The `jpeg`, `png`, and `gif` objects are passed directly to the sharp output method with the same name. The `svgo` object is passed directly to SVGO, with `multipass: true` unless you set `multipass` yourself.
+
+The keys `gifsicle`, `jpegtran`, and `optipng` from earlier versions have no effect. Use `gif`, `jpeg`, and `png` instead. The options inside these objects are also different.
 
 ### Default option details
 
-* `gifsicle.interlaced` is set to `false` because interlacing can increase GIF file size. This does not reduce image quality; it only disables progressive-style loading for GIF files.
-* `gifsicle.optimizationLevel` is set to `3`, the strongest optimisation level supported by gifsicle through this plugin. It tries more optimisation methods and is slower than lower levels, but usually gives smaller files.
-* `jpegtran.progressive` is set to `true` because jpegtran can convert JPEG files to progressive JPEG losslessly. This keeps image data intact while often improving file size and loading behaviour.
-* `optipng.optimizationLevel` is set to `7`, the strongest optimisation level exposed by this plugin. It is slower than the previous default of `5`, but performs more compression trials.
-* `optipng.bitDepthReduction`, `optipng.colorTypeReduction`, and `optipng.paletteReduction` are enabled because these are lossless PNG reductions when optipng can prove that the resulting image remains equivalent.
-* `optipng.interlaced` is set to `null` so optipng preserves the input file's interlace state. This avoids changing progressive-loading behaviour unless you explicitly configure it.
-* `optipng.errorRecovery` is set to `false` so corrupt or invalid PNG files fail instead of being silently recovered during a pre-commit optimisation step.
+* `jpeg.progressive` is set to `true` so that browsers can show a preview while the file loads.
+* `jpeg.quality` is set to `85`. This is lossy, and each new optimisation of the same file can reduce the quality again. Set a higher value if you need better quality.
+* `png.compressionLevel` is set to `9`, the strongest zlib compression level. It is slower than lower levels, but it does not change the pixels.
+* `gif.effort` is set to `10`, the highest value. It is slower than lower values, but usually gives smaller files.
 * `viewBox` is kept because SVGO 4 does not include `removeViewBox` in `preset-default`. Do not add a `removeViewBox` override to `preset-default`, because SVGO then shows a warning.
 * `svgo.cleanupIds` is disabled because renamed or minified IDs can cause collisions or broken references when SVGs are inlined, styled, scripted, or referenced externally.
 * `svgo.removeDesc` is disabled so existing `<desc>` elements are preserved for accessibility and documentation context.
@@ -217,13 +210,18 @@ The option object for each key is passed directly to the matching imagemin plugi
 Important behaviour:
 
 * If no configuration file is found, all defaults listed above are used.
-* If a plugin key is missing, that plugin uses its package default listed above.
-* If a plugin key is present, its value replaces the package default for that plugin. The configuration is not deep-merged.
-* All four plugins are always loaded. The current implementation does not support disabling one plugin via configuration.
-* Invalid options are not validated by this package. They are passed to the underlying imagemin plugin or to SVGO.
+* If a key is missing, that format uses the default listed above.
+* If a key is present, its value replaces the default for that format. The configuration is not deep-merged.
+* You cannot disable a format via configuration. To skip a format, remove its extension from the `lint-staged` pattern.
+* Invalid options are not validated by this package. They are passed to sharp or SVGO.
 * `.svg` files that are not valid XML, or that do not have an `<svg>` root element, are left unchanged.
 
-For plugin-specific options, refer to the individual plugin documentation linked in the table.
+For all available options, refer to the documentation linked in the table.
+
+### Known limitations
+
+* Animated GIF files lose all frames except the first. Do not use this package on animated GIF files.
+* Metadata in JPEG, PNG, and GIF files is removed, for example EXIF data and colour profiles. A photo that uses the EXIF orientation tag can appear rotated after optimisation.
 
 ## Contributing
 
@@ -236,9 +234,9 @@ For plugin-specific options, refer to the individual plugin documentation linked
 
 [lint-staged]: https://github.com/okonet/lint-staged
 [cosmiconfig]: https://github.com/cosmiconfig/cosmiconfig
-[imagemin-gifsicle]: https://github.com/imagemin/imagemin-gifsicle
-[imagemin-jpegtran]: https://github.com/imagemin/imagemin-jpegtran
-[imagemin-optipng]: https://github.com/imagemin/imagemin-optipng
+[sharp-gif]: https://sharp.pixelplumbing.com/api-output/#gif
+[sharp-jpeg]: https://sharp.pixelplumbing.com/api-output/#jpeg
+[sharp-png]: https://sharp.pixelplumbing.com/api-output/#png
 [svgo]: https://github.com/svg/svgo
 [npm-image]: https://img.shields.io/npm/v/imagemin-lint-staged.svg?style=flat-square
 [npm-url]: https://www.npmjs.org/package/imagemin-lint-staged
