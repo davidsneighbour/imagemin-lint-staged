@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.0.3](https://github.com/davidsneighbour/imagemin-lint-staged/compare/v3.0.2...v3.0.3) (2026-12-23)
+
+### Bug Fixes
+
+* keep animated gif frames and photo orientation ([d308ba3](https://github.com/davidsneighbour/imagemin-lint-staged/commit/d308ba3aa422a48859e098ee27a8dffb9c44d4d8))
+* **security:** update vulnerable dependencies and use svgo directly ([5c59167](https://github.com/davidsneighbour/imagemin-lint-staged/commit/5c59167a9b98c06e5804e980519e227ab66e7d6d))
+
+### Build
+
+* **deps:** remove unused babel packages and update dev tools ([0f82cfd](https://github.com/davidsneighbour/imagemin-lint-staged/commit/0f82cfd6fb13e3b25269e8471274f1ad455f7aea))
+
+### Documentation
+
+* correct image options and document security overrides ([931676e](https://github.com/davidsneighbour/imagemin-lint-staged/commit/931676e5a07ccdcfc60fa3c7b97cb0cda279f14c))
+
 ## [3.0.2](https://github.com/davidsneighbour/imagemin-lint-staged/compare/v3.0.1...v3.0.2) (2026-08-08)
 
 ### Build
