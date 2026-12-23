@@ -66,7 +66,6 @@ export default {
         name: 'preset-default',
         params: {
           overrides: {
-            removeViewBox: false,
             cleanupIds: false,
             removeDesc: false,
           },
@@ -103,7 +102,6 @@ export default {
           "name": "preset-default",
           "params": {
             "overrides": {
-              "removeViewBox": false,
               "cleanupIds": false,
               "removeDesc": false
             }
@@ -133,7 +131,6 @@ export default {
         "name": "preset-default",
         "params": {
           "overrides": {
-            "removeViewBox": false,
             "cleanupIds": false,
             "removeDesc": false
           }
@@ -169,7 +166,6 @@ export default {
         name: 'preset-default',
         params: {
           overrides: {
-            removeViewBox: false,
             cleanupIds: false,
             removeDesc: false,
           },
@@ -201,9 +197,9 @@ All options are optional. Each top-level key configures one imagemin plugin.
 | `gifsicle` | [`imagemin-gifsicle`][imagemin-gifsicle] | `{ "interlaced": false, "optimizationLevel": 3 }` |
 | `jpegtran` | [`imagemin-jpegtran`][imagemin-jpegtran] | `{ "progressive": true }` |
 | `optipng` | [`imagemin-optipng`][imagemin-optipng] | `{ "optimizationLevel": 7, "bitDepthReduction": true, "colorTypeReduction": true, "paletteReduction": true, "interlaced": null, "errorRecovery": false }` |
-| `svgo` | [`imagemin-svgo`][imagemin-svgo] | `preset-default` with `removeViewBox: false`, `cleanupIds: false`, and `removeDesc: false` |
+| `svgo` | [`svgo`][svgo] | `preset-default` with `cleanupIds: false` and `removeDesc: false` |
 
-The option object for each key is passed directly to the matching imagemin plugin.
+The option object for each key is passed directly to the matching imagemin plugin. The `svgo` object is passed directly to SVGO, with `multipass: true` unless you set `multipass` yourself.
 
 ### Default option details
 
@@ -214,7 +210,7 @@ The option object for each key is passed directly to the matching imagemin plugi
 * `optipng.bitDepthReduction`, `optipng.colorTypeReduction`, and `optipng.paletteReduction` are enabled because these are lossless PNG reductions when optipng can prove that the resulting image remains equivalent.
 * `optipng.interlaced` is set to `null` so optipng preserves the input file's interlace state. This avoids changing progressive-loading behaviour unless you explicitly configure it.
 * `optipng.errorRecovery` is set to `false` so corrupt or invalid PNG files fail instead of being silently recovered during a pre-commit optimisation step.
-* `svgo.removeViewBox` is disabled because removing `viewBox` can break SVG scaling.
+* `viewBox` is kept because SVGO 4 does not include `removeViewBox` in `preset-default`. Do not add a `removeViewBox` override to `preset-default`, because SVGO then shows a warning.
 * `svgo.cleanupIds` is disabled because renamed or minified IDs can cause collisions or broken references when SVGs are inlined, styled, scripted, or referenced externally.
 * `svgo.removeDesc` is disabled so existing `<desc>` elements are preserved for accessibility and documentation context.
 
@@ -224,7 +220,8 @@ Important behaviour:
 * If a plugin key is missing, that plugin uses its package default listed above.
 * If a plugin key is present, its value replaces the package default for that plugin. The configuration is not deep-merged.
 * All four plugins are always loaded. The current implementation does not support disabling one plugin via configuration.
-* Invalid options are not validated by this package. They are passed to the underlying imagemin plugin.
+* Invalid options are not validated by this package. They are passed to the underlying imagemin plugin or to SVGO.
+* `.svg` files that are not valid XML, or that do not have an `<svg>` root element, are left unchanged.
 
 For plugin-specific options, refer to the individual plugin documentation linked in the table.
 
@@ -242,7 +239,7 @@ For plugin-specific options, refer to the individual plugin documentation linked
 [imagemin-gifsicle]: https://github.com/imagemin/imagemin-gifsicle
 [imagemin-jpegtran]: https://github.com/imagemin/imagemin-jpegtran
 [imagemin-optipng]: https://github.com/imagemin/imagemin-optipng
-[imagemin-svgo]: https://github.com/imagemin/imagemin-svgo
+[svgo]: https://github.com/svg/svgo
 [npm-image]: https://img.shields.io/npm/v/imagemin-lint-staged.svg?style=flat-square
 [npm-url]: https://www.npmjs.org/package/imagemin-lint-staged
 
